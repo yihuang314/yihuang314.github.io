@@ -49,9 +49,9 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-e6fa22a5183a4d559c515922705c6431.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="site_libs/bootstrap/bootstrap-dark-3a66dc3e77ecaf49071402044b212588.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="site_libs/bootstrap/bootstrap-e6fa22a5183a4d559c515922705c6431.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-637bbfa2ef6d1a6b85941706ba6efc96.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-50d3d39457cc013a48467697e914b183.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-637bbfa2ef6d1a6b85941706ba6efc96.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -580,7 +580,7 @@ document.addEventListener("DOMContentLoaded", () => {
         所以一行里加到第四个、第五个都不需要调这里。
      ────────────────────────────────────────────────────────────── */
   const ROWS = {
-    system:       { top: 32.5, left: 26.0 },  // Efficient and intelligent AI system
+    system:       { top: 32.5, left: 25.3 },  // Efficient and intelligent AI system
     edge:         { top: 50.0, left: 52.5 },  // Edge applications
     algorithm:    { top: 60.5, left: 54.5 },  // Algorithm co-designs
     architecture: { top: 71.5, left: 57.0 },  // Brain-inspired architectures
@@ -597,6 +597,8 @@ document.addEventListener("DOMContentLoaded", () => {
         · key 写错或论文还没进 bib，该行会被跳过并在控制台给出提示。
      ────────────────────────────────────────────────────────────── */
   const REFS = [
+    { key: "Ling2026",          row: "devices"      },
+    { key: "Xu2026",            row: "system"       },
     { key: "He2026",            row: "edge"         },
     { key: "Rad2026",           row: "architecture" },
     { key: "Huang2026",         row: "algorithm"    },
@@ -643,12 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
           console.warn(`[refs-overlay] "${key}" 指定的类别 "${row}" 未定义，该条已跳过`);
           continue;
         }
-        const a = document.createElement("a");
-        a.className = "svg-ref";
-        a.href = `publications.html#${id}`;
-        a.setAttribute("aria-label", `Reference ${num}`);
-        overlay.appendChild(a);
-        items.push({ a, row, num });
+        items.push({ id, row, num });
       }
 
       items.sort((p, q) => p.num - q.num);   // 行内按编号升序
@@ -659,14 +656,18 @@ document.addEventListener("DOMContentLoaded", () => {
     })
     .catch(() => { /* 拿不到编号就不画，保持图面干净 */ });
 
+  /* 同一行里的连号合并到一个括号里：[14] [15] → [14,15]。
+     括号里的每个数字仍各自链接到对应的文献。 */
+  const GAP_EM = 0.35;                       // 相邻两组编号之间的距离（字号的倍数）
+  let groupEls = [];
+
   function render() {
     if (!items.length) return;
     const W = overlay.clientWidth;
     if (!W) return;
 
-    for (const it of items) {
-      it.a.textContent = compact.matches ? String(it.num) : `[${it.num}]`;
-    }
+    groupEls.forEach((el) => el.remove());
+    groupEls = [];
 
     const byRow = new Map();                 // items 已按编号排序，分组后行内即升序
     for (const it of items) {
@@ -675,13 +676,35 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     for (const [row, list] of byRow) {
+      const runs = [];
+      for (const it of list) {
+        const last = runs[runs.length - 1];
+        if (last && it.num === last[last.length - 1].num + 1) last.push(it);
+        else runs.push([it]);
+      }
+
       const { top, left } = ROWS[row];
       let x = (left / 100) * W;
-      for (const it of list) {
-        const gap = parseFloat(getComputedStyle(it.a).fontSize) * 0.8;
-        it.a.style.top = top + "%";
-        it.a.style.left = (x / W) * 100 + "%";
-        x += it.a.offsetWidth + gap;
+      for (const run of runs) {
+        const span = document.createElement("span");
+        span.className = "svg-ref";
+        if (!compact.matches) span.append("[");
+        run.forEach((it, i) => {
+          if (i > 0) span.append(",");
+          const a = document.createElement("a");
+          a.href = `publications.html#${it.id}`;
+          a.setAttribute("aria-label", `Reference ${it.num}`);
+          a.textContent = String(it.num);
+          span.appendChild(a);
+        });
+        if (!compact.matches) span.append("]");
+        overlay.appendChild(span);
+        groupEls.push(span);
+
+        const gap = parseFloat(getComputedStyle(span).fontSize) * GAP_EM;
+        span.style.top = top + "%";
+        span.style.left = (x / W) * 100 + "%";
+        x += span.offsetWidth + gap;
       }
     }
   }
